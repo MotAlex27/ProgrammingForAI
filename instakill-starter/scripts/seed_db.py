@@ -45,13 +45,17 @@ def seed() -> None:
             ).fetchone()
             if row is None:
                 cursor = conn.execute(
-                    "INSERT INTO post (user_id, content, created_at) "
-                    "VALUES (?, ?, datetime('now', ?))",
+                    "INSERT INTO post (user_id, content, spam_status, created_at) "
+                    "VALUES (?, ?, 'unchecked', datetime('now', ?))",
                     (user_id, content, f"-{hours_ago} hours"),
                 )
                 post_ids[(username, content)] = cursor.lastrowid
             else:
                 post_ids[(username, content)] = row["id"]
+                conn.execute(
+                    "UPDATE post SET spam_status = 'unchecked' WHERE id = ?",
+                    (row["id"],),
+                )
         for username, followed_username in FOLLOWS:
             conn.execute(
                 "INSERT OR IGNORE INTO follow (user_id, followed_user_id) VALUES (?, ?)",
