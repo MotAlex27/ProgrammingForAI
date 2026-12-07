@@ -1,5 +1,38 @@
 # API contract
 
+## Configuration
+
+Set `LLM_URL` to the full OpenAI-compatible chat-completions URL,
+`LLM_MODEL` to the served model name, `LLM_TIMEOUT_SECONDS` (default `30`),
+and `SPAM_FILTER` to `classifier`, `llm`, or `off`.
+
+## Make it funnier
+
+`POST /funnyfy`
+
+```json
+{"text":"A post between 1 and 500 characters"}
+```
+
+Returns `{"original":"...","rewritten":"...","style":"pun|sarcasm|absurd","model":"..."}`.
+The model must produce a `propose_rewrite` tool call. Invalid text returns `422`,
+an unreachable or timed-out server returns `503`, and a missing or invalid tool
+call after one retry returns `502`.
+
+## Posts
+
+`POST /posts` creates a post with `{"user_id":1,"content":"text"}`. The response
+includes `spam_status`, where `ok`, `spam`, or `unchecked` indicates the active
+filter result. `PATCH /posts/{id}` accepts `{"content":"new text"}` and reruns
+the active filter. Filter failures do not reject posts.
+
+## Moderation check
+
+`POST /moderation/check` accepts `{"text":"..."}` and runs both filters without
+saving anything. Both `classifier` and `llm` responses contain a verdict and
+`latency_ms`; the LLM verdict also contains `category` and `reason`. A failed
+filter has a `null` verdict.
+
 ## Semantic post search
 
 `GET /search?q=<non-empty query>&limit=<1..20>`

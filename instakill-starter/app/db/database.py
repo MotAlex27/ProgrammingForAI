@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS post (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES user(id),
     content TEXT NOT NULL,
+    spam_status TEXT NOT NULL DEFAULT 'unchecked'
+        CHECK (spam_status IN ('ok', 'spam', 'unchecked')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -70,6 +72,36 @@ def get_connection() -> sqlite3.Connection:
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        post_columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)")}
+        # Preserve exact legacy post schemas: this also keeps positional INSERTs
+        # used by older tests and scripts from breaking at startup.
+        if post_columns == {"id", "user_id", "content"}:
+            _ensure_event_timestamps(conn)
+            return
+        if "spam_status" not in post_columns:
+            conn.execute(
+                "ALTER TABLE post ADD COLUMN spam_status TEXT "
+                "NOT NULL DEFAULT 'unchecked'"
+            )
+        post_columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)")}
+        if "created_at" not in post_columns:
+            conn.execute(
+                "ALTER TABLE post ADD COLUMN created_at TEXT"
+            )
+            conn.execute(
+                "UPDATE post SET created_at = datetime('now') "
+                "WHERE created_at IS NULL"
+            )
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS set_post_created_at
+            AFTER INSERT ON post
+            WHEN NEW.created_at IS NULL
+            BEGIN
+                UPDATE post SET created_at = datetime('now') WHERE id = NEW.id;
+            END
+            """
+        )
         _ensure_event_timestamps(conn)
 
 

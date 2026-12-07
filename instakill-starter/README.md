@@ -1,5 +1,16 @@
 # InstaKill — Starter Repo
 
+## Week 9 configuration
+
+Set these environment variables when using the local LLM and moderation features:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LLM_URL` | Full OpenAI-compatible chat-completions URL | `http://127.0.0.1:1234/v1/chat/completions` |
+| `LLM_MODEL` | Model name sent to the server | `local-model` |
+| `LLM_TIMEOUT_SECONDS` | Request timeout | `30` |
+| `SPAM_FILTER` | Active post filter: `classifier`, `llm`, or `off` | `classifier` |
+
 Mini social-media platform. Mandatory backend: Python + FastAPI + SQLite (default) / PostgreSQL (allowed). See the full brief and grading rubric in `masterplan.md` (course root).
 
 What the instructor provides (this starter):
