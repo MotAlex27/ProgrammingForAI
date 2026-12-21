@@ -43,6 +43,17 @@ def _allowed_origins() -> list[str]:
     ]
 
 
+def _port() -> int:
+    value = os.getenv("MCP_PORT", "8001")
+    try:
+        port = int(value)
+    except ValueError as error:
+        raise ValueError("MCP_PORT must be an integer from 1 to 65535.") from error
+    if not 1 <= port <= 65535:
+        raise ValueError("MCP_PORT must be an integer from 1 to 65535.")
+    return port
+
+
 def _demo_user_id() -> int:
     value = os.getenv("MCP_USER_ID", "").strip()
     if not value:
@@ -228,7 +239,7 @@ def main() -> None:
     mcp.run(
         transport="streamable-http",
         host="127.0.0.1",
-        port=8001,
+        port=_port(),
         streamable_http_path="/mcp",
         transport_security=security,
     )
