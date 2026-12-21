@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.db.database import get_connection
 from app.repositories.post_repository import PostRepository
 from app.services.funnyfy import FunnyfyLLMError, FunnyfyService
 from app.services.moderation import ModerationService
+from app.services.posts import PostService
 
 router = APIRouter()
 
@@ -110,23 +110,13 @@ def create_post(
     request: Request,
     repository: Annotated[PostRepository, Depends(get_post_repository)],
 ) -> PostResponse:
-    with get_connection() as connection:
-        exists = connection.execute(
-            "SELECT 1 FROM user WHERE id = ?", (body.user_id,)
-        ).fetchone()
-    if not exists:
-        raise HTTPException(status_code=404, detail="User not found.")
-
     active_filter = getattr(request.app.state, "active_spam_filter", None)
-    if active_filter is None:
-        spam_status = "unchecked"
-    else:
-        try:
-            verdict = active_filter.check(body.content)
-            spam_status = verdict_status(verdict)
-        except Exception:
-            spam_status = "unchecked"
-    post = repository.create(body.user_id, body.content, spam_status)
+    try:
+        post = PostService(repository, active_filter).create_post(
+            body.user_id, body.content
+        )
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail="User not found.") from error
     return PostResponse.model_validate(post.model_dump(mode="json"))
 
 
